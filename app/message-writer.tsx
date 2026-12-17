@@ -86,6 +86,17 @@ export default function MessageWriter() {
     }
   }
 
+  // 앞 학생의 내용이 섞이지 않도록 메모와 초안을 함께 비운다.
+  function handleNextStudent() {
+    setMemo("");
+    setMemoError(null);
+    setOriginalDraft(null);
+    setDraft("");
+    setDraftMemo("");
+    setCopyResult("none");
+    memoInput.current?.focus();
+  }
+
   return (
     <>
       <form onSubmit={handleSubmit} className="mt-10">
@@ -184,6 +195,16 @@ export default function MessageWriter() {
               >
                 복사
               </button>
+              {/* 복사하지 않은 초안을 잃지 않도록 복사한 뒤에만 보여 준다. */}
+              {copyResult === "copied" && (
+                <button
+                  type="button"
+                  onClick={handleNextStudent}
+                  className="w-full rounded-lg bg-board px-7 py-3 text-lg font-semibold text-white hover:bg-board-dark sm:w-auto"
+                >
+                  다음 학생
+                </button>
+              )}
               <p role="status" className="font-semibold">
                 {copyResult === "copied" &&
                   "복사했습니다. [학생]을 이름으로 바꾸세요."}
