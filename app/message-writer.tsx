@@ -1,8 +1,8 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import { checkMemo, MAX_MEMO_LENGTH } from "./check-memo";
 
-const MAX_MEMO_LENGTH = 300;
 const MAX_DRAFT_LENGTH = 200;
 
 // AI를 연결하기 전까지 화면을 확인하려고 쓰는 가짜 초안이다.
@@ -13,10 +13,12 @@ type CopyResult = "none" | "copied" | "failed";
 
 export default function MessageWriter() {
   const [memo, setMemo] = useState("");
+  const [memoError, setMemoError] = useState<string | null>(null);
   // 처음 만들어진 초안을 따로 두어 선생님이 고쳤는지 비교한다.
   const [originalDraft, setOriginalDraft] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [copyResult, setCopyResult] = useState<CopyResult>("none");
+  const memoInput = useRef<HTMLTextAreaElement>(null);
   const confirmDialog = useRef<HTMLDialogElement>(null);
 
   const isEdited = originalDraft !== null && draft !== originalDraft;
@@ -30,6 +32,12 @@ export default function MessageWriter() {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const error = checkMemo(memo);
+    setMemoError(error);
+    if (error !== null) {
+      memoInput.current?.focus();
+      return;
+    }
     if (isEdited) {
       confirmDialog.current?.showModal();
       return;
@@ -58,15 +66,22 @@ export default function MessageWriter() {
           <label htmlFor="memo" className="text-lg font-semibold">
             수업 메모
           </label>
-          <span className="text-ink-soft tabular-nums">
+          <span
+            className={`tabular-nums ${memo.length > MAX_MEMO_LENGTH ? "font-semibold text-warning" : "text-ink-soft"}`}
+          >
             {memo.length}/{MAX_MEMO_LENGTH}자
           </span>
         </div>
         <textarea
           id="memo"
+          ref={memoInput}
           value={memo}
-          onChange={(event) => setMemo(event.target.value)}
-          aria-describedby="memo-notice"
+          onChange={(event) => {
+            setMemo(event.target.value);
+            setMemoError(null);
+          }}
+          aria-invalid={memoError !== null}
+          aria-describedby="memo-notice memo-error"
           autoComplete="off"
           spellCheck={false}
           placeholder="예: 숙제 안 함, 이차함수, 집중 좋음"
@@ -75,6 +90,13 @@ export default function MessageWriter() {
         <p id="memo-notice" className="mt-3 font-semibold text-warning">
           학생 이름, 연락처, 학교명은 적지 마세요.
         </p>
+        <div id="memo-error" role="alert">
+          {memoError !== null && (
+            <p className="mt-3 rounded-lg bg-warning px-4 py-3 font-semibold text-white">
+              {memoError}
+            </p>
+          )}
+        </div>
         <button
           type="submit"
           className="mt-5 w-full rounded-lg bg-board px-7 py-3 text-lg font-semibold text-white hover:bg-board-dark sm:w-auto"
