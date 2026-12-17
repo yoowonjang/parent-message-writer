@@ -9,7 +9,7 @@ import {
   TIMED_OUT,
 } from "./draft-request";
 
-const MAX_DRAFT_LENGTH = 200;
+const MAX_DRAFT_LENGTH = 400;
 
 type CopyResult = "none" | "copied" | "failed";
 
