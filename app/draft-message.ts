@@ -109,10 +109,21 @@ type OpenAIResponse = {
 
 type DraftResult = { draft: string } | { memoError: string };
 
+// 우리가 정한 문구만 담는 오류다. 키, 메모, 문자 내용을 넣지 않는다.
+export class OpenAIError extends Error {}
+
+// 로그에 남길 말을 고른다. 다른 오류의 문구에는 키나 메모가 섞일 수 있어 종류만 남긴다.
+export function describeFailure(error: unknown): string {
+  if (error instanceof OpenAIError) return error.message;
+  if (error instanceof SyntaxError) return "AI 응답 형식 오류";
+  if (error instanceof Error) return `요청을 보내지 못함 (${error.name})`;
+  return "알 수 없는 오류";
+}
+
 // AI 응답을 문자 초안 또는 선생님에게 보여 줄 메모 안내로 바꾼다.
 export function readDraft(response: OpenAIResponse): DraftResult {
   if (response.status !== "completed") {
-    throw new Error("AI 응답이 완성되지 않았습니다.");
+    throw new OpenAIError("AI 응답이 완성되지 않았습니다.");
   }
   const text = (response.output ?? [])
     .filter((item) => item.type === "message")
@@ -121,7 +132,7 @@ export function readDraft(response: OpenAIResponse): DraftResult {
     .map((part) => part.text ?? "")
     .join("");
   if (text === "") {
-    throw new Error("AI 응답에 문자가 없습니다.");
+    throw new OpenAIError("AI 응답에 문자가 없습니다.");
   }
 
   const reply: {
@@ -148,7 +159,7 @@ export function readDraft(response: OpenAIResponse): DraftResult {
   }
   const body = reply.message.trim();
   if (body === "") {
-    throw new Error("AI가 빈 문자를 보냈습니다.");
+    throw new OpenAIError("AI가 빈 문자를 보냈습니다.");
   }
   return { draft: `${GREETING} ${body}` };
 }

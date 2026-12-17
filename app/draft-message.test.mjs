@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildRequest, GREETING, readDraft } from "./draft-message.ts";
+import {
+  buildRequest,
+  describeFailure,
+  GREETING,
+  OpenAIError,
+  readDraft,
+} from "./draft-message.ts";
 
 function reply(content, status = "completed") {
   return {
@@ -77,4 +83,35 @@ test("성격 평가나 비교가 있으면 문자를 버리고 본 행동을 적
   const result = readDraft(reply(text));
   assert.equal(Object.hasOwn(result, "draft"), false);
   assert.match(result.memoError, /‘의지 없음’ 대신.*본 행동/);
+});
+
+test("로그에 남길 말에는 키와 메모가 들어가지 않는다", () => {
+  let headerError;
+  try {
+    new Headers({ Authorization: "Bearer sk-FAKE\nKEY" });
+  } catch (error) {
+    headerError = error;
+  }
+  assert.match(headerError.message, /sk-FAKE/);
+  assert.equal(describeFailure(headerError), "요청을 보내지 못함 (TypeError)");
+
+  let jsonError;
+  try {
+    JSON.parse("가짜 메모 내용");
+  } catch (error) {
+    jsonError = error;
+  }
+  assert.equal(describeFailure(jsonError), "AI 응답 형식 오류");
+  assert.equal(describeFailure("sk-FAKE"), "알 수 없는 오류");
+});
+
+test("OpenAI 응답 코드와 우리가 정한 오류 문구는 로그에 남긴다", () => {
+  assert.equal(
+    describeFailure(new OpenAIError("OpenAI 응답 코드 401")),
+    "OpenAI 응답 코드 401",
+  );
+  assert.throws(
+    () => readDraft({ status: "incomplete" }),
+    (error) => describeFailure(error) === "AI 응답이 완성되지 않았습니다.",
+  );
 });

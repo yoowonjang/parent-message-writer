@@ -1,11 +1,20 @@
 import { checkMemo, getMemoClarification } from "@/app/check-memo";
-import { buildRequest, readDraft } from "@/app/draft-message";
+import {
+  buildRequest,
+  describeFailure,
+  OpenAIError,
+  readDraft,
+} from "@/app/draft-message";
 import {
   DRAFT_TIMEOUT_MS,
   isTimeout,
   REQUEST_FAILED,
   TIMED_OUT,
 } from "@/app/draft-request";
+import { createRateLimiter, TOO_MANY_REQUESTS } from "@/app/rate-limit";
+
+// 여러 선생님이 같은 인터넷을 써도 불편하지 않도록 10분에 30번까지 받는다.
+const allowRequest = createRateLimiter({ limit: 30, windowMs: 10 * 60_000 });
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
@@ -25,6 +34,13 @@ export async function POST(request: Request) {
     return Response.json({ memoError: clarification }, { status: 422 });
   }
 
+  // AI를 부르기 직전에만 센다. 주소는 세는 데만 쓰고 로그에 남기지 않는다.
+  const address =
+    request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+  if (!allowRequest(address)) {
+    return Response.json({ error: TOO_MANY_REQUESTS }, { status: 429 });
+  }
+
   try {
     const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
@@ -36,7 +52,7 @@ export async function POST(request: Request) {
       signal: AbortSignal.timeout(DRAFT_TIMEOUT_MS),
     });
     if (!response.ok) {
-      throw new Error(`OpenAI 응답 코드 ${response.status}`);
+      throw new OpenAIError(`OpenAI 응답 코드 ${response.status}`);
     }
 
     const result = readDraft(await response.json());
@@ -46,15 +62,8 @@ export async function POST(request: Request) {
       console.error("문자 만들기 실패: 제한 시간 초과");
       return Response.json({ error: TIMED_OUT }, { status: 504 });
     }
-    // 메모와 문자 내용은 남기지 않고 오류 종류만 기록한다.
-    console.error(
-      "문자 만들기 실패:",
-      error instanceof SyntaxError
-        ? "AI 응답 형식 오류"
-        : error instanceof Error
-          ? error.message
-          : "알 수 없는 오류",
-    );
+    // 키, 메모, 문자 내용은 남기지 않고 오류 종류만 기록한다.
+    console.error("문자 만들기 실패:", describeFailure(error));
     return Response.json({ error: REQUEST_FAILED }, { status: 502 });
   }
 }
