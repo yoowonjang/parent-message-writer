@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkMemo } from "./check-memo.ts";
+import { checkMemo, getMemoClarification } from "./check-memo.ts";
 
 test("짧은 수업 메모는 통과한다", () => {
   assert.equal(checkMemo("숙제 안 함, 이차함수, 집중 좋음"), null);
@@ -42,4 +42,16 @@ test("점수, 쪽수, 날짜는 전화번호로 보지 않는다", () => {
   for (const memo of memos) {
     assert.equal(checkMemo(memo), null, memo);
   }
+});
+
+test("떠듬은 두 가지 뜻을 보여 주고 메모 수정을 요청한다", () => {
+  const question = getMemoClarification("숙제 안 함, 떠듬, 수학 문제 잘 풀었음");
+  assert.match(question ?? "", /떠들었음/);
+  assert.match(question ?? "", /말을 더듬었음/);
+  assert.match(question ?? "", /메모/);
+});
+
+test("뜻이 분명한 수업 행동은 추가 확인 없이 통과한다", () => {
+  assert.equal(getMemoClarification("숙제 안 함, 떠들었음, 산만함"), null);
+  assert.equal(getMemoClarification("말을 더듬었음"), null);
 });

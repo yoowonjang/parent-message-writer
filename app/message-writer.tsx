@@ -41,6 +41,7 @@ export default function MessageWriter() {
         await response.json();
       if (result.draft === undefined) {
         setMemoError(result.memoError ?? result.error ?? REQUEST_FAILED);
+        if (result.memoError !== undefined) memoInput.current?.focus();
         return;
       }
       setOriginalDraft(result.draft);
@@ -99,6 +100,7 @@ export default function MessageWriter() {
           id="memo"
           ref={memoInput}
           value={memo}
+          readOnly={isCreating}
           onChange={(event) => {
             setMemo(event.target.value);
             setMemoError(null);

@@ -18,3 +18,11 @@ export function checkMemo(memo: string): string | null {
   }
   return null;
 }
+
+// 두 가지 뜻으로 읽히는 표현은 AI에 보내기 전에 선생님께 확인한다.
+export function getMemoClarification(memo: string): string | null {
+  if (/(?<![\p{L}\p{N}])떠듬(?![\p{L}\p{N}])/u.test(memo.normalize("NFC"))) {
+    return "‘떠듬’은 ‘수업 중 떠들었음’인가요, ‘말을 더듬었음’인가요? 뜻에 맞게 메모를 고쳐 주세요.";
+  }
+  return null;
+}

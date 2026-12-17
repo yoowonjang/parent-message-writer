@@ -1,4 +1,4 @@
-import { checkMemo } from "@/app/check-memo";
+import { checkMemo, getMemoClarification } from "@/app/check-memo";
 import { buildRequest, readDraft } from "@/app/draft-message";
 import {
   DRAFT_TIMEOUT_MS,
@@ -20,6 +20,11 @@ export async function POST(request: Request) {
     return Response.json({ memoError }, { status: 400 });
   }
 
+  const clarification = getMemoClarification(memo);
+  if (clarification !== null) {
+    return Response.json({ memoError: clarification }, { status: 422 });
+  }
+
   try {
     const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
@@ -34,17 +39,8 @@ export async function POST(request: Request) {
       throw new Error(`OpenAI 응답 코드 ${response.status}`);
     }
 
-    const draft = readDraft(await response.json());
-    if (draft === null) {
-      return Response.json(
-        {
-          memoError:
-            "메모만으로는 문자를 쓰기 어렵습니다. 진도, 숙제, 수업 태도, 점수 중 하나를 더 적어 주세요.",
-        },
-        { status: 422 },
-      );
-    }
-    return Response.json({ draft });
+    const result = readDraft(await response.json());
+    return Response.json(result, { status: "draft" in result ? 200 : 422 });
   } catch (error) {
     if (isTimeout(error)) {
       console.error("문자 만들기 실패: 제한 시간 초과");
