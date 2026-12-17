@@ -1,36 +1,63 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 학부모 상담 문자 작성기
 
-## Getting Started
+수학학원 선생님이 수업 메모를 짧게 적으면, AI가 학부모께 보낼 정중한 문자 초안 한 통을 써 주는 웹앱입니다.
 
-First, run the development server:
+- 배포 주소: https://parent-message-writer.vercel.app
+- 기획서: [PRD.md](PRD.md)
+- 구현 계획: [PLAN.md](PLAN.md)
+
+> 배포 주소는 시연용입니다. 로그인이 없어 누구나 열 수 있으니 가짜 메모만 넣어 주세요.
+
+## 왜 만들었나요
+
+짧은 수업 메모를 정중한 문장으로 다듬는 데는 시간이 듭니다. 숙제를 안 해 온 일처럼 조심스러운 내용은 표현을 고르기도 어렵습니다. 이 앱은 초안까지만 쓰고, 확인과 발송은 선생님이 직접 합니다.
+
+## 사용 예
+
+| 수업 메모 | 결과 |
+|---|---|
+| 숙제 안 함, 이차함수, 집중 좋음 | 안녕하세요, 맨투맨수학학원입니다. [학생]은 이번 수업에서 이차함수를 공부했고, 집중을 잘했습니다. 다만 이번 숙제를 해 오지 않았습니다. |
+| 그냥 그럼 | 문자를 쓰지 않고, 진도나 숙제 등을 더 적어 달라고 안내 |
+| 의지 없음, 일차함수 | 문자를 쓰지 않고, 실제로 본 행동을 적어 달라고 안내 |
+
+AI가 쓰므로 같은 메모라도 문장이 조금씩 다를 수 있습니다.
+
+## 사용 순서
+
+1. 학생 한 명의 수업 메모를 300자 이내로 적고 **문자 만들기**를 누릅니다.
+2. 초안의 사실과 말투를 확인하고, 필요하면 고칩니다.
+3. **복사**를 눌러 문자 앱에 붙여 넣습니다.
+4. `[학생]`을 실제 이름으로 바꾸고 직접 보냅니다.
+5. **다음 학생**을 누르면 메모와 초안이 비워집니다.
+
+## 지키는 것
+
+- **사실만 쓰기:** 메모에 없는 내용, 성격 평가, 다른 학생과의 비교는 쓰지 않도록 AI에 규칙을 줍니다. AI가 틀릴 수 있으므로 보내기 전에 반드시 확인합니다.
+- **개인정보 줄이기:** 휴대전화 번호가 있으면 AI에 보내지 않고 막습니다. 이름과 학교명은 자동으로 막지 못하므로 적지 않습니다.
+- **저장하지 않기:** 앱은 메모와 문자를 저장하지 않고 서버 로그에도 남기지 않습니다. 메모는 OpenAI로 전송되며, 보관 기간은 OpenAI의 정책을 따릅니다.
+
+## 기술
+
+Next.js, React, Tailwind CSS, OpenAI `gpt-6-luna`, Vercel
+
+## 내 컴퓨터에서 실행하기
+
+Node.js를 설치한 뒤 아래 명령을 실행합니다.
+
+```bash
+npm install
+```
+
+프로젝트 폴더에 `.env` 파일을 만들고 OpenAI API 키를 넣습니다. 이 파일은 Git에 올라가지 않습니다.
+
+```
+OPENAI_API_KEY=여기에_내_키
+```
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+http://localhost:3000 을 엽니다.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+검사 명령은 `npm test`, `npm run lint`, `npm run build`입니다.
