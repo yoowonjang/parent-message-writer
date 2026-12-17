@@ -14,8 +14,8 @@ function reply(content, status = "completed") {
 
 test("정해진 인사말을 붙여 문자를 완성한다", () => {
   const text = JSON.stringify({
-    enoughInfo: true,
-    needsClarification: false,
+    items: [{ memo: "이차함수", kind: "fact" }],
+    question: "",
     message: " [학생]은 이차함수를 공부했습니다. ",
   });
   assert.deepEqual(readDraft(reply(text)), {
@@ -24,7 +24,7 @@ test("정해진 인사말을 붙여 문자를 완성한다", () => {
 });
 
 test("정보가 부족하면 문자를 만들지 않는다", () => {
-  const text = JSON.stringify({ enoughInfo: false, needsClarification: false, message: "" });
+  const text = JSON.stringify({ items: [], question: "", message: "" });
   const result = readDraft(reply(text));
   assert.equal(Object.hasOwn(result, "draft"), false);
   assert.match(result.memoError, /더 적어 주세요/);
@@ -44,13 +44,23 @@ test("메모를 OpenAI 대화 기록으로 저장하지 않는다", () => {
   assert.equal(buildRequest("숙제 안 함").store, false);
 });
 
-test("뜻이 애매하면 AI가 함께 보낸 문자를 버리고 뜻을 다시 묻는다", () => {
-  const text = JSON.stringify({
-    enoughInfo: true,
-    needsClarification: true,
-    message: "추측해서 만든 문장은 보여 주지 않습니다.",
+test("뜻이 애매하면 AI가 함께 보낸 문자를 버리고 질문을 보여 준다", () => {
+  const unclear = (question) =>
+    readDraft(
+      reply(
+        JSON.stringify({
+          items: [
+            { memo: "숙제 안 함", kind: "concern" },
+            { memo: "떠듬", kind: "unclear" },
+          ],
+          question,
+          message: "추측해서 만든 문장은 보여 주지 않습니다.",
+        }),
+      ),
+    );
+  assert.deepEqual(unclear("‘떠듬’은 무슨 뜻인가요?"), {
+    memoError: "‘떠듬’은 무슨 뜻인가요?",
   });
-  const result = readDraft(reply(text));
-  assert.equal(Object.hasOwn(result, "draft"), false);
-  assert.match(result.memoError, /어떤 뜻인지/);
+  // 질문이 비어 있어도 초안 대신 안내가 나온다.
+  assert.match(unclear("").memoError, /어떤 뜻인지/);
 });
