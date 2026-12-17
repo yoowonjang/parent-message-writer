@@ -5,9 +5,7 @@ import { checkMemo, MAX_MEMO_LENGTH } from "./check-memo";
 
 const MAX_DRAFT_LENGTH = 200;
 
-// AI를 연결하기 전까지 화면을 확인하려고 쓰는 가짜 초안이다.
-const SAMPLE_DRAFT =
-  "안녕하세요, 맨투맨수학학원입니다. 오늘 [학생]은 이차함수를 공부했고, 수업에 잘 집중했습니다. 다만 이번 숙제를 해 오지 않았습니다.";
+const REQUEST_FAILED = "문자를 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.";
 
 type CopyResult = "none" | "copied" | "failed";
 
@@ -17,6 +15,7 @@ export default function MessageWriter() {
   // 처음 만들어진 초안을 따로 두어 선생님이 고쳤는지 비교한다.
   const [originalDraft, setOriginalDraft] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const [isCreating, setIsCreating] = useState(false);
   const [copyResult, setCopyResult] = useState<CopyResult>("none");
   const memoInput = useRef<HTMLTextAreaElement>(null);
   const confirmDialog = useRef<HTMLDialogElement>(null);
@@ -24,10 +23,29 @@ export default function MessageWriter() {
   const isEdited = originalDraft !== null && draft !== originalDraft;
   const isTooLong = draft.length > MAX_DRAFT_LENGTH;
 
-  function createDraft() {
-    setOriginalDraft(SAMPLE_DRAFT);
-    setDraft(SAMPLE_DRAFT);
-    setCopyResult("none");
+  async function createDraft() {
+    setIsCreating(true);
+    setMemoError(null);
+    try {
+      const response = await fetch("/api/draft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ memo }),
+      });
+      const result: { draft?: string; memoError?: string; error?: string } =
+        await response.json();
+      if (result.draft === undefined) {
+        setMemoError(result.memoError ?? result.error ?? REQUEST_FAILED);
+        return;
+      }
+      setOriginalDraft(result.draft);
+      setDraft(result.draft);
+      setCopyResult("none");
+    } catch {
+      setMemoError(REQUEST_FAILED);
+    } finally {
+      setIsCreating(false);
+    }
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -99,9 +117,10 @@ export default function MessageWriter() {
         </div>
         <button
           type="submit"
-          className="mt-5 w-full rounded-lg bg-board px-7 py-3 text-lg font-semibold text-white hover:bg-board-dark sm:w-auto"
+          disabled={isCreating}
+          className="mt-5 w-full rounded-lg bg-board px-7 py-3 text-lg font-semibold text-white hover:bg-board-dark disabled:cursor-wait disabled:opacity-60 sm:w-auto"
         >
-          문자 만들기
+          {isCreating ? "문자 만드는 중" : "문자 만들기"}
         </button>
       </form>
 
@@ -127,6 +146,7 @@ export default function MessageWriter() {
           <>
             <textarea
               value={draft}
+              readOnly={isCreating}
               onChange={(event) => {
                 setDraft(event.target.value);
                 setCopyResult("none");
@@ -145,9 +165,6 @@ export default function MessageWriter() {
                 </p>
               )}
             </div>
-            <p className="mt-3 text-ink-soft">
-              화면 확인용 예시입니다. 적은 메모는 아직 반영되지 않습니다.
-            </p>
             <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
               <button
                 type="button"

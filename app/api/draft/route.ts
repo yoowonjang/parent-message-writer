@@ -1,0 +1,55 @@
+import { checkMemo } from "@/app/check-memo";
+import { buildRequest, readDraft } from "@/app/draft-message";
+
+const FAILED = "문자를 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.";
+
+export async function POST(request: Request) {
+  const body = await request.json().catch(() => null);
+  const memo: unknown = body?.memo;
+  if (typeof memo !== "string") {
+    return Response.json({ error: FAILED }, { status: 400 });
+  }
+
+  // 화면에서 검사했더라도 AI에 보내기 전에 서버에서 한 번 더 막는다.
+  const memoError = checkMemo(memo);
+  if (memoError !== null) {
+    return Response.json({ memoError }, { status: 400 });
+  }
+
+  try {
+    const response = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+      },
+      body: JSON.stringify(buildRequest(memo)),
+    });
+    if (!response.ok) {
+      throw new Error(`OpenAI 응답 코드 ${response.status}`);
+    }
+
+    const draft = readDraft(await response.json());
+    if (draft === null) {
+      return Response.json(
+        {
+          memoError:
+            "메모만으로는 문자를 쓰기 어렵습니다. 진도, 숙제, 수업 태도, 점수 중 하나를 더 적어 주세요.",
+        },
+        { status: 422 },
+      );
+    }
+    return Response.json({ draft });
+  } catch (error) {
+    // 메모와 문자 내용은 남기지 않고 오류 종류만 기록한다.
+    console.error(
+      "문자 만들기 실패:",
+      error instanceof SyntaxError
+        ? "AI 응답 형식 오류"
+        : error instanceof Error
+          ? error.message
+          : "알 수 없는 오류",
+    );
+    return Response.json({ error: FAILED }, { status: 502 });
+  }
+}
