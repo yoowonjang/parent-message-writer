@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import { getDraftNotices, MAX_DRAFT_LENGTH } from "./check-draft";
 import { checkMemo, MAX_MEMO_LENGTH } from "./check-memo";
 import {
   DRAFT_TIMEOUT_MS,
@@ -8,8 +9,6 @@ import {
   REQUEST_FAILED,
   TIMED_OUT,
 } from "./draft-request";
-
-const MAX_DRAFT_LENGTH = 400;
 
 type CopyResult = "none" | "copied" | "failed";
 
@@ -19,6 +18,8 @@ export default function MessageWriter() {
   // 처음 만들어진 초안을 따로 두어 선생님이 고쳤는지 비교한다.
   const [originalDraft, setOriginalDraft] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  // 초안을 만들 때 쓴 메모다. 다른 학생의 초안을 복사하지 않도록 지금 메모와 비교한다.
+  const [draftMemo, setDraftMemo] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   const [copyResult, setCopyResult] = useState<CopyResult>("none");
   const memoInput = useRef<HTMLTextAreaElement>(null);
@@ -26,10 +27,12 @@ export default function MessageWriter() {
 
   const isEdited = originalDraft !== null && draft !== originalDraft;
   const isTooLong = draft.length > MAX_DRAFT_LENGTH;
+  const draftNotices = getDraftNotices(draft, memo, draftMemo);
 
   async function createDraft() {
     setIsCreating(true);
     setMemoError(null);
+    setCopyResult("none");
     try {
       const response = await fetch("/api/draft", {
         method: "POST",
@@ -46,7 +49,7 @@ export default function MessageWriter() {
       }
       setOriginalDraft(result.draft);
       setDraft(result.draft);
-      setCopyResult("none");
+      setDraftMemo(memo);
     } catch (error) {
       setMemoError(isTimeout(error) ? TIMED_OUT : REQUEST_FAILED);
     } finally {
@@ -166,17 +169,17 @@ export default function MessageWriter() {
               className="field-sizing-content mt-3 block min-h-32 w-full resize-none rounded-3xl rounded-bl-sm bg-marker px-6 py-5 text-lg leading-8 break-keep"
             />
             <div id="draft-notice" aria-live="polite">
-              {isTooLong && (
-                <p className="mt-3 font-semibold text-warning">
-                  지금 {draft.length}자입니다. 길어요, 줄여 주세요.
+              {draftNotices.map((notice) => (
+                <p key={notice} className="mt-3 font-semibold text-warning">
+                  {notice}
                 </p>
-              )}
+              ))}
             </div>
             <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
               <button
                 type="button"
                 onClick={handleCopy}
-                disabled={draft.trim() === ""}
+                disabled={isCreating || draft.trim() === ""}
                 className="w-full rounded-lg border-2 border-board px-7 py-3 text-lg font-semibold text-board hover:bg-grid disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               >
                 복사

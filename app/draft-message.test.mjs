@@ -64,3 +64,17 @@ test("뜻이 애매하면 AI가 함께 보낸 문자를 버리고 질문을 보�
   // 질문이 비어 있어도 초안 대신 안내가 나온다.
   assert.match(unclear("").memoError, /어떤 뜻인지/);
 });
+
+test("성격 평가나 비교가 있으면 문자를 버리고 본 행동을 적어 달라고 한다", () => {
+  const text = JSON.stringify({
+    items: [
+      { memo: "일차함수", kind: "fact" },
+      { memo: "의지 없음", kind: "judgment" },
+    ],
+    question: "",
+    message: "의지가 부족한 모습이 있었습니다.",
+  });
+  const result = readDraft(reply(text));
+  assert.equal(Object.hasOwn(result, "draft"), false);
+  assert.match(result.memoError, /‘의지 없음’ 대신.*본 행동/);
+});

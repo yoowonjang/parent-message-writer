@@ -8,6 +8,7 @@ const RULES = `너는 수학학원 선생님이 적은 수업 메모를 학부�
 - good(잘한 점): 선생님이 좋게 적은 행동이나 결과. 예: 문제를 잘 풀었음, 오답을 스스로 고쳤음, 질문을 많이 함, 산만하지 않았음, 숙제 다 함
 - concern(더 살펴볼 점): 아쉬운 행동이나 결과. 예: 숙제 안 함, 숙제 절반만 함, 떠들었음, 산만함, 졸았음, 지각, 계산 실수 많음
 - fact(중립적인 사실): 평가가 없는 진도, 쪽수, 점수, 맞힌 문제 수. 예: 이차함수, 42쪽 풂, 시험 85점, 10문제 중 8개 맞힘. 점수가 높거나 낮아 보여도 fact다.
+- judgment(평가나 비교): 본 행동 없이 아쉬운 성격이나 의욕을 단정한 말, 또는 다른 학생과 견준 말. 예: 의지 없음, 게으름, 끈기 부족, 반에서 제일 못함, 친구보다 느림. 산만함, 집중 안 함, 떠들었음, 졸았음, 숙제 안 함, 계산 실수 많음처럼 수업에서 볼 수 있는 모습은 judgment가 아니라 concern이다. 성실함, 열심히 함처럼 좋은 말은 good이다. 본인의 지난 점수나 지난 수업과 견준 말은 다른 학생과 견준 것이 아니므로 judgment가 아니다. 예: "지난번보다 점수 오름"은 good, "지난번보다 점수 떨어짐"은 concern이다.
 - unclear(뜻을 확인할 표현): 서로 다른 두 가지 행동이나 사실로 읽혀서, 어느 쪽이냐에 따라 학부모에게 전할 내용이 달라지는 말. 예: 떠듬
 나눌 때 지킬 것
 - "안", "못", "않았음", "절반만", "일부만" 같은 말의 뜻을 바꾸지 않는다. "산만하지 않았음"은 산만함이 아니고, "숙제 절반만 함"은 숙제 안 함이 아니다.
@@ -18,6 +19,7 @@ const RULES = `너는 수학학원 선생님이 적은 수업 메모를 학부�
 [2단계: 뜻 확인하기]
 - unclear가 하나라도 있으면 question에 질문 하나를 쓰고 message는 빈 문자열로 둔다. 가능한 뜻 두 가지를 보여 주고 메모를 고쳐 달라고 한다. 예: "‘떠듬’은 ‘수업 중 떠들었음’인가요, ‘말을 더듬었음’인가요? 뜻에 맞게 메모를 고쳐 주세요."
 - unclear가 여러 개여도 가장 중요한 하나만 묻는다. unclear가 없으면 question은 빈 문자열로 둔다.
+- judgment가 하나라도 있으면 message는 빈 문자열로 둔다. 다른 말로 부드럽게 바꿔 쓰지 않는다.
 - items가 비어 있으면 question과 message를 모두 빈 문자열로 둔다.
 
 [3단계: 문자 쓰기]
@@ -79,7 +81,7 @@ export function buildRequest(memo: string) {
                   memo: { type: "string" },
                   kind: {
                     type: "string",
-                    enum: ["good", "concern", "fact", "unclear"],
+                    enum: ["good", "concern", "fact", "judgment", "unclear"],
                   },
                 },
                 required: ["memo", "kind"],
@@ -123,13 +125,23 @@ export function readDraft(response: OpenAIResponse): DraftResult {
   }
 
   const reply: {
-    items: { memo: string; kind: "good" | "concern" | "fact" | "unclear" }[];
+    items: {
+      memo: string;
+      kind: "good" | "concern" | "fact" | "judgment" | "unclear";
+    }[];
     question: string;
     message: string;
   } = JSON.parse(text);
   // 뜻이 애매한 표현이 있으면 AI가 문자를 함께 보냈더라도 쓰지 않는다.
   if (reply.items.some((item) => item.kind === "unclear")) {
     return { memoError: reply.question.trim() || UNCLEAR };
+  }
+  // 성격 평가와 다른 학생과의 비교는 문자로 옮기지 않고, 본 행동으로 고쳐 달라고 한다.
+  const judgment = reply.items.find((item) => item.kind === "judgment");
+  if (judgment !== undefined) {
+    return {
+      memoError: `‘${judgment.memo}’ 대신 수업에서 실제로 본 행동을 적어 주세요. 예: 문제를 풀지 않음, 질문에 대답하지 않음`,
+    };
   }
   if (reply.items.length === 0) {
     return { memoError: NOT_ENOUGH };
