@@ -2,10 +2,14 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { checkMemo, MAX_MEMO_LENGTH } from "./check-memo";
+import {
+  DRAFT_TIMEOUT_MS,
+  isTimeout,
+  REQUEST_FAILED,
+  TIMED_OUT,
+} from "./draft-request";
 
 const MAX_DRAFT_LENGTH = 200;
-
-const REQUEST_FAILED = "문자를 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.";
 
 type CopyResult = "none" | "copied" | "failed";
 
@@ -31,6 +35,7 @@ export default function MessageWriter() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ memo }),
+        signal: AbortSignal.timeout(DRAFT_TIMEOUT_MS),
       });
       const result: { draft?: string; memoError?: string; error?: string } =
         await response.json();
@@ -41,8 +46,8 @@ export default function MessageWriter() {
       setOriginalDraft(result.draft);
       setDraft(result.draft);
       setCopyResult("none");
-    } catch {
-      setMemoError(REQUEST_FAILED);
+    } catch (error) {
+      setMemoError(isTimeout(error) ? TIMED_OUT : REQUEST_FAILED);
     } finally {
       setIsCreating(false);
     }

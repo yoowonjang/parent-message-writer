@@ -1,13 +1,17 @@
 import { checkMemo } from "@/app/check-memo";
 import { buildRequest, readDraft } from "@/app/draft-message";
-
-const FAILED = "문자를 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.";
+import {
+  DRAFT_TIMEOUT_MS,
+  isTimeout,
+  REQUEST_FAILED,
+  TIMED_OUT,
+} from "@/app/draft-request";
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const memo: unknown = body?.memo;
   if (typeof memo !== "string") {
-    return Response.json({ error: FAILED }, { status: 400 });
+    return Response.json({ error: REQUEST_FAILED }, { status: 400 });
   }
 
   // 화면에서 검사했더라도 AI에 보내기 전에 서버에서 한 번 더 막는다.
@@ -24,6 +28,7 @@ export async function POST(request: Request) {
         Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
       },
       body: JSON.stringify(buildRequest(memo)),
+      signal: AbortSignal.timeout(DRAFT_TIMEOUT_MS),
     });
     if (!response.ok) {
       throw new Error(`OpenAI 응답 코드 ${response.status}`);
@@ -41,6 +46,10 @@ export async function POST(request: Request) {
     }
     return Response.json({ draft });
   } catch (error) {
+    if (isTimeout(error)) {
+      console.error("문자 만들기 실패: 제한 시간 초과");
+      return Response.json({ error: TIMED_OUT }, { status: 504 });
+    }
     // 메모와 문자 내용은 남기지 않고 오류 종류만 기록한다.
     console.error(
       "문자 만들기 실패:",
@@ -50,6 +59,6 @@ export async function POST(request: Request) {
           ? error.message
           : "알 수 없는 오류",
     );
-    return Response.json({ error: FAILED }, { status: 502 });
+    return Response.json({ error: REQUEST_FAILED }, { status: 502 });
   }
 }
